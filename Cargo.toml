@@ -7,7 +7,7 @@ resolver = "3"
 # of truth for both — launcher/Resources/Info.plist carries a 0.0.0 placeholder
 # that Scripts/bundle-app.sh replaces with the value below at build time.
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/dayflower/marklip"
