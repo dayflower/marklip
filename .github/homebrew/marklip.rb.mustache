@@ -1,15 +1,23 @@
-class Marklip < Formula
-  desc "A lightning-fast clipboard utility for seamless Markdown ⇄ HTML conversion."
-  homepage "https://github.com/dayflower/marklip"
+cask "marklip" do
   version "{{version}}"
-  url "{{artifact.url}}"
   sha256 "{{artifact.sha256}}"
-  license "MIT"
 
+  url "{{artifact.url}}",
+      verified: "github.com/dayflower/marklip/"
+  name "Marklip"
+  desc "Clipboard Markdown/HTML converter with a status bar launcher"
+  homepage "https://github.com/dayflower/marklip"
+
+  depends_on macos: :ventura
   depends_on arch: :arm64
-  depends_on macos: :sonoma
 
-  def install
-    bin.install "marklip"
-  end
+  app "Marklip Launcher.app"
+  # The CLI is embedded in the app bundle, so one cask installs both. This points
+  # at the installed location rather than the staged one, which is how Homebrew
+  # exposes an app-embedded executable on PATH.
+  binary "#{appdir}/Marklip Launcher.app/Contents/Resources/bin/marklip"
+
+  zap trash: [
+    "~/Library/LaunchAgents/io.github.dayflower.marklip.plist",
+  ]
 end
