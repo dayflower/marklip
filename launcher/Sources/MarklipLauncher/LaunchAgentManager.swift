@@ -1,6 +1,7 @@
 import Foundation
 
 enum LaunchAgentError: Error {
+  case notRunningFromAppBundle
   case executablePathNotFound
   case launchctlLoadFailed
   case launchctlUnloadFailed
@@ -8,6 +9,8 @@ enum LaunchAgentError: Error {
 
   var localizedDescription: String {
     switch self {
+    case .notRunningFromAppBundle:
+      "Not running from an app bundle"
     case .executablePathNotFound:
       "Could not determine executable path"
     case .launchctlLoadFailed:
@@ -23,12 +26,13 @@ enum LaunchAgentError: Error {
 /// Manages LaunchAgent registration for startup behavior
 class LaunchAgentManager {
   private let notificationManager: NotificationManager
-  private let bundleIdentifier = Constants.bundleIdentifier
   private let launchAgentsDir = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent("Library/LaunchAgents")
 
-  private var plistPath: URL {
-    launchAgentsDir.appendingPathComponent("\(bundleIdentifier).plist")
+  private var plistPath: URL? {
+    Constants.bundleIdentifier.map {
+      launchAgentsDir.appendingPathComponent("\($0).plist")
+    }
   }
 
   init(notificationManager: NotificationManager) {
@@ -37,7 +41,10 @@ class LaunchAgentManager {
 
   /// Check if the launch agent is registered
   func isRegistered() -> Bool {
-    FileManager.default.fileExists(atPath: plistPath.path)
+    guard let plistPath else {
+      return false
+    }
+    return FileManager.default.fileExists(atPath: plistPath.path)
   }
 
   /// Register as startup item
@@ -61,6 +68,13 @@ class LaunchAgentManager {
   }
 
   private func performRegistration() throws {
+    // The plist is named after the bundle identifier and the agent is labelled with
+    // it, so both come from Info.plist. An unbundled build has neither — and
+    // nothing worth registering for startup either.
+    guard let bundleIdentifier = Constants.bundleIdentifier, let plistPath else {
+      throw LaunchAgentError.notRunningFromAppBundle
+    }
+
     // Get executable path
     // For App Bundle: ~/Applications/marklip-launcher.app/Contents/MacOS/marklip-launcher
     // For CLI executable (legacy): /usr/local/bin/marklip-launcher
@@ -115,7 +129,7 @@ class LaunchAgentManager {
   }
 
   private func performUnregistration() throws {
-    guard isRegistered() else {
+    guard let plistPath, isRegistered() else {
       throw LaunchAgentError.notRegistered
     }
 

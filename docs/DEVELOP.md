@@ -68,9 +68,11 @@ Components (`launcher/Sources/MarklipLauncher/`):
 - **LaunchAgentManager** — creates/removes the LaunchAgent plist in `~/Library/LaunchAgents/`.
 - **NotificationManager** — wraps the `UserNotifications` framework (permission
   handling + foreground delivery via `UNUserNotificationCenterDelegate`).
-- **Constants** — bundle id (`io.github.dayflower.marklip`), app name, and command
-  name. See [Constants.swift](../launcher/Sources/MarklipLauncher/Constants.swift);
-  the same identifiers live in [launcher/Resources/Info.plist](../launcher/Resources/Info.plist).
+- **Constants** — app name, command name, and the bundle id, which is read from
+  [launcher/Resources/Info.plist](../launcher/Resources/Info.plist) via
+  `Bundle.main.bundleIdentifier` rather than hardcoded. It is `nil` for unbundled
+  builds, which is why `LaunchAgentManager` treats "no bundle" as "not registered".
+  See [Constants.swift](../launcher/Sources/MarklipLauncher/Constants.swift).
 
 ## marklip Integration
 
