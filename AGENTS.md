@@ -6,7 +6,7 @@
   (`cli/`) and "Marklip Launcher", a macOS status bar app in Swift (`launcher/`).
 - marklip is a cross-platform CLI tool that converts clipboard content between Markdown and HTML via subcommands `to-html` and `to-md`; it has no stdin/stdout I/O path.
 - Primary development happens on macOS, but the CLI is intended to run anywhere `clipboard-rs` and `notify-rust` have working backends (macOS, Linux, Windows). The launcher is macOS-only.
-- The CLI is embedded in the app bundle at `Contents/MacOS/marklip`, so one Homebrew cask installs both and the launcher never depends on `PATH`. Do not reintroduce a `PATH`-only lookup as the primary path.
+- The CLI is embedded in the app bundle at `Contents/Resources/bin/marklip`, so one Homebrew cask installs both and the launcher never depends on `PATH`. Do not reintroduce a `PATH`-only lookup as the primary path, and do not move the CLI into `Contents/MacOS` — from there its notification backend hangs instead of exiting (`docs/ISSUE.ja.md`).
 
 ## Error and messaging rules
 

@@ -8,7 +8,11 @@
 #
 # The CLI is shipped inside the bundle so that the app never depends on marklip
 # being on PATH, and so that a single Homebrew cask can install both: the cask's
-# `binary` stanza links Contents/MacOS/marklip into the Homebrew prefix.
+# `binary` stanza links Contents/Resources/bin/marklip into the Homebrew prefix.
+#
+# It must NOT go into Contents/MacOS: from there NSBundle resolves the enclosing
+# .app, and marklip's notification backend then hangs forever instead of exiting.
+# See docs/ISSUE.ja.md.
 #
 # Signing: defaults to ad-hoc (`-`). Release builds set CODESIGN_IDENTITY to a
 # Developer ID Application identity, which also turns on the hardened runtime and
@@ -27,6 +31,7 @@ BUNDLE_PATH="$RELEASE_DIR/$BUNDLE_NAME"
 CONTENTS_DIR="$BUNDLE_PATH/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
+CLI_DIR="$RESOURCES_DIR/bin"
 INFO_PLIST_SOURCE="$PACKAGE_DIR/Resources/Info.plist"
 SIGN_ID="${SIGN_ID:--}"
 CARGO_TARGET="${CARGO_TARGET:-aarch64-apple-darwin}"
@@ -47,15 +52,15 @@ cargo build --release --target "$CARGO_TARGET"
 
 echo "Creating App Bundle structure..."
 mkdir -p "$MACOS_DIR"
-mkdir -p "$RESOURCES_DIR"
+mkdir -p "$CLI_DIR"
 
 echo "Copying executable..."
 cp "$RELEASE_DIR/$PRODUCT_NAME" "$MACOS_DIR/$PRODUCT_NAME"
 chmod +x "$MACOS_DIR/$PRODUCT_NAME"
 
 echo "Embedding $CLI_NAME..."
-cp "target/$CARGO_TARGET/release/$CLI_NAME" "$MACOS_DIR/$CLI_NAME"
-chmod +x "$MACOS_DIR/$CLI_NAME"
+cp "target/$CARGO_TARGET/release/$CLI_NAME" "$CLI_DIR/$CLI_NAME"
+chmod +x "$CLI_DIR/$CLI_NAME"
 
 echo "Copying Info.plist..."
 cp "$INFO_PLIST_SOURCE" "$CONTENTS_DIR/Info.plist"
@@ -112,10 +117,10 @@ cp "$ICON_TMP/out/Assets.car" "$RESOURCES_DIR/Assets.car"
 # Sign last, once Assets.car and the merged Info.plist are in place — codesign
 # seals the bundle contents, so anything written afterwards invalidates it.
 #
-# The embedded CLI is signed first and separately: it is a second Mach-O in
-# Contents/MacOS, which signing the bundle does not cover, and notarization
-# rejects any unsigned executable inside the bundle. `--deep` would handle this
-# in one step but Apple deprecates it, so sign inside-out by hand.
+# The embedded CLI is signed first and separately: it is nested code, which
+# signing the bundle does not cover, and notarization rejects any unsigned
+# executable inside the bundle. `--deep` would handle this in one step but Apple
+# deprecates it, so sign inside-out by hand.
 #
 # No entitlements are passed: the app only touches the pasteboard, posts local
 # notifications, and spawns marklip via Process, none of which the hardened
@@ -123,12 +128,12 @@ cp "$ICON_TMP/out/Assets.car" "$RESOURCES_DIR/Assets.car"
 echo "Signing $CLI_NAME and the app bundle..."
 if [ -n "${CODESIGN_IDENTITY:-}" ]; then
   codesign --force --options runtime --timestamp \
-    --sign "$CODESIGN_IDENTITY" "$MACOS_DIR/$CLI_NAME"
+    --sign "$CODESIGN_IDENTITY" "$CLI_DIR/$CLI_NAME"
   codesign --force --options runtime --timestamp \
     --sign "$CODESIGN_IDENTITY" "$BUNDLE_PATH"
   echo "Signed with $CODESIGN_IDENTITY (hardened runtime)"
 else
-  codesign --force --sign "$SIGN_ID" "$MACOS_DIR/$CLI_NAME"
+  codesign --force --sign "$SIGN_ID" "$CLI_DIR/$CLI_NAME"
   codesign --force --sign "$SIGN_ID" "$BUNDLE_PATH"
   echo "Signed with $SIGN_ID"
 fi

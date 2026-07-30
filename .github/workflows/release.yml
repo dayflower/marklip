@@ -121,7 +121,7 @@ jobs:
           for path in \
             "$BUNDLE_PATH" \
             "$BUNDLE_PATH/Contents/MacOS/marklip-launcher" \
-            "$BUNDLE_PATH/Contents/MacOS/marklip" \
+            "$BUNDLE_PATH/Contents/Resources/bin/marklip" \
             "$BUNDLE_PATH/Contents/Info.plist" \
             "$BUNDLE_PATH/Contents/Resources/Assets.car"
           do
@@ -140,12 +140,12 @@ jobs:
             exit 1
           fi
 
-          "$BUNDLE_PATH/Contents/MacOS/marklip" --version
+          "$BUNDLE_PATH/Contents/Resources/bin/marklip" --version
 
-          # Both Mach-O files in Contents/MacOS have to be signed, or
+          # The embedded CLI is nested code and needs its own signature, or
           # notarization rejects the bundle.
           codesign --verify --strict --verbose=2 "$BUNDLE_PATH"
-          codesign --verify --strict --verbose=2 "$BUNDLE_PATH/Contents/MacOS/marklip"
+          codesign --verify --strict --verbose=2 "$BUNDLE_PATH/Contents/Resources/bin/marklip"
 
           echo "Build verification passed"
 

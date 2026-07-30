@@ -2,11 +2,11 @@ import Foundation
 
 /// Executes marklip commands.
 ///
-/// The marklip CLI ships inside the app bundle, next to the launcher executable
-/// in Contents/MacOS, and that copy is preferred: a GUI app launched from Finder
-/// or a LaunchAgent inherits a minimal PATH, so looking the command up there is
-/// unreliable. Development builds run straight from .build/debug with no bundle
-/// around them, which is what the PATH fallback is for.
+/// The marklip CLI ships inside the app bundle, at Contents/Resources/bin, and
+/// that copy is preferred: a GUI app launched from Finder or a LaunchAgent
+/// inherits a minimal PATH, so looking the command up there is unreliable.
+/// Development builds run straight from .build/debug with no bundle around them,
+/// which is what the PATH fallback is for.
 ///
 /// Note: marklip is invoked with the --notify flag and handles its own
 /// success/failure notifications. This executor only notifies when the command
@@ -50,9 +50,11 @@ class MarklipExecutor {
     process.arguments = ["--notify", subcommand]
 
     do {
+      // Deliberately not waiting for the process: this runs on the main thread, so
+      // waiting would freeze the menu bar for as long as marklip takes to post its
+      // notification and exit. Nothing here needs its exit status — marklip writes
+      // the clipboard and reports the outcome itself.
       try process.run()
-      process.waitUntilExit()
-      // marklip handles all conversion notifications via --notify flag
     } catch {
       // Only notify on process-level failures (e.g., executable not found, permission denied)
       notificationManager.showError("Failed to execute marklip: \(error.localizedDescription)")
@@ -68,13 +70,17 @@ class MarklipExecutor {
 
   // MARK: - Lookup
 
-  /// The copy embedded in the app bundle, alongside the launcher executable
+  /// The copy embedded in the app bundle, under Contents/Resources/bin
+  ///
+  /// Note it is not in Contents/MacOS: from there NSBundle resolves the enclosing
+  /// .app and marklip's notification backend hangs instead of exiting. See
+  /// docs/ISSUE.ja.md.
   private func bundledMarklipURL() -> URL? {
-    guard let executableDir = Bundle.main.executableURL?.deletingLastPathComponent() else {
+    guard let resourceURL = Bundle.main.resourceURL else {
       return nil
     }
 
-    let url = executableDir.appendingPathComponent(Constants.marklipCommand)
+    let url = resourceURL.appendingPathComponent("bin/\(Constants.marklipCommand)")
     return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
   }
 

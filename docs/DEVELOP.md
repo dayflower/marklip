@@ -12,10 +12,11 @@ This is a monorepo for one product shipped as two artifacts:
   built with Swift Package Manager (there is no Xcode project). Deployment target
   macOS 13.0+ (`launcher/Package.swift`).
 
-The launcher **embeds the CLI** in its app bundle at `Contents/MacOS/marklip`. That
-is what lets a single Homebrew cask install both, and it removes the launcher's
+The launcher **embeds the CLI** in its app bundle at `Contents/Resources/bin/marklip`.
+That is what lets a single Homebrew cask install both, and it removes the launcher's
 dependence on `marklip` being on `PATH` — a GUI app launched from Finder or a
-LaunchAgent inherits a minimal one.
+LaunchAgent inherits a minimal one. It deliberately does **not** live in
+`Contents/MacOS`; see [ISSUE.ja.md](ISSUE.ja.md).
 
 - **Xcode requirement:** compiling the Swift code only needs the Command Line
   Tools, but building the **app icon** requires a full **Xcode (actool >= 26)**.
@@ -101,7 +102,7 @@ which:
 
 1. Reads the version from the root `Cargo.toml` (see [Versioning & Release](#versioning--release)).
 2. `swift build -c release --package-path launcher` and copies the executable into the bundle.
-3. `cargo build --release` and copies `marklip` into `Contents/MacOS/`.
+3. `cargo build --release` and copies `marklip` into `Contents/Resources/bin/`.
 4. Copies `launcher/Resources/Info.plist` into `Contents/` and stamps the version into it.
 5. Compiles the app icon and merges the icon keys into the bundle plist.
 6. Codesigns the embedded CLI, then the bundle — last, because codesign seals the
@@ -112,9 +113,9 @@ Resulting structure:
 ```
 Marklip Launcher.app/
 └── Contents/
-    ├── MacOS/marklip-launcher   (executable)
-    ├── MacOS/marklip            (embedded CLI)
-    ├── Resources/Assets.car     (compiled app icon)
+    ├── MacOS/marklip-launcher    (executable)
+    ├── Resources/bin/marklip     (embedded CLI)
+    ├── Resources/Assets.car      (compiled app icon)
     └── Info.plist
 ```
 
@@ -131,10 +132,13 @@ The icon source is `launcher/icons/AppIcon.icon`, an **Icon Composer** document.
   and still exits 0** (silent failure).
 - The script runs `killall ibtoold` first to clear a stuck actool daemon that can
   otherwise silently produce nothing.
-- The embedded CLI is a **second Mach-O in `Contents/MacOS`**, which signing the
-  bundle does not cover. It is signed first and separately, with the hardened
-  runtime as well; notarization rejects any unsigned executable inside the bundle.
-  `--deep` would do this in one step but Apple deprecates it.
+- The embedded CLI is **nested code**, which signing the bundle does not cover. It
+  is signed first and separately, with the hardened runtime as well; notarization
+  rejects any unsigned executable inside the bundle. `--deep` would do this in one
+  step but Apple deprecates it.
+- It must stay out of `Contents/MacOS`. From there `NSBundle` resolves the
+  enclosing `.app`, and `marklip --notify` then hangs forever inside its
+  notification backend instead of exiting — see [ISSUE.ja.md](ISSUE.ja.md).
 
 ## Versioning & Release
 
@@ -182,7 +186,7 @@ A single cask, `dayflower/tap/marklip`, installs both artifacts:
 
 ```ruby
 app "Marklip Launcher.app"
-binary "#{appdir}/Marklip Launcher.app/Contents/MacOS/marklip"
+binary "#{appdir}/Marklip Launcher.app/Contents/Resources/bin/marklip"
 ```
 
 The `binary` stanza points at the **installed** location, not the staged one, which
