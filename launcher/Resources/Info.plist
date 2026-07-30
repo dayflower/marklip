@@ -5,7 +5,7 @@
 	<key>CFBundleExecutable</key>
 	<string>marklip-launcher</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.example.dayflower.marklipLauncher</string>
+	<string>io.github.dayflower.marklip</string>
 	<key>CFBundleName</key>
 	<string>Marklip Launcher</string>
 	<key>CFBundlePackageType</key>

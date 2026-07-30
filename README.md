@@ -215,7 +215,7 @@ A: Check System Settings → Notifications and ensure Terminal (or Marklip Launc
 A: The CLI normally lives inside the app bundle at `Marklip Launcher.app/Contents/MacOS/marklip`. If it is missing, reinstall with `brew reinstall dayflower/tap/marklip`.
 
 **Q: The LaunchAgent doesn't start the app**  
-A: Check that `~/Library/LaunchAgents/com.example.dayflower.marklipLauncher.plist` exists and is loaded (`launchctl list | grep marklipLauncher`). Re-register from the menu if the app bundle has moved.
+A: Check that `~/Library/LaunchAgents/io.github.dayflower.marklip.plist` exists and is loaded (`launchctl list | grep dayflower.marklip`). Re-register from the menu if the app bundle has moved.
 
 ## License
 
