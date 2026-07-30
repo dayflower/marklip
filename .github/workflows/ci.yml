@@ -18,10 +18,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
+      # rustup and a stable toolchain are preinstalled on GitHub-hosted runners.
+      # dtolnay/rust-toolchain is avoided deliberately: it is versioned by moving
+      # branches (@stable), which pinact cannot pin to a commit.
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+        run: rustup component add rustfmt clippy
 
       - name: Run checks
         run: make check-rust

@@ -84,10 +84,11 @@ jobs:
       - name: Show Swift version
         run: swift --version
 
+      # rustup and a stable toolchain are preinstalled on GitHub-hosted runners.
+      # dtolnay/rust-toolchain is avoided deliberately: it is versioned by moving
+      # branches (@stable), which pinact cannot pin to a commit.
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin
+        run: rustup target add aarch64-apple-darwin
 
       # The action creates a throwaway keychain and removes it again in its post
       # step, so nothing has to be cleaned up by hand.
@@ -175,7 +176,7 @@ jobs:
             "$BUNDLE_PATH" "dist/Marklip-${VERSION}.zip"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Marklip-${{ needs.version.outputs.version }}
           path: dist/Marklip-${{ needs.version.outputs.version }}.zip
@@ -213,14 +214,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
+      # cross builds the target inside its own container, so only native targets
+      # need to be added to the runner's toolchain.
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
+        if: matrix.use_cross != true
+        run: rustup target add ${{ matrix.target }}
 
       - name: Install cross
         if: matrix.use_cross == true
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@065d6a08a14e61e89fb0a4c10eecdbdef39c7d8e # v2.85.4
         with:
           tool: cross
 
@@ -249,7 +251,7 @@ jobs:
             -DestinationPath "dist/$env:ARCHIVE" -Force
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: marklip-${{ needs.version.outputs.version }}-${{ matrix.target }}
           path: dist/${{ env.ARCHIVE }}
@@ -264,7 +266,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           merge-multiple: true
           path: dist
