@@ -30,13 +30,7 @@ brew install dayflower/tap/marklip
 brew install --cask dayflower/tap/marklip-launcher
 ```
 
-After installation, remove quarantine attributes:
-
-```bash
-xattr -cr "/Applications/Marklip Launcher.app"
-```
-
-This is required because the app uses ad-hoc code signing (no Apple Developer ID).
+The cask installs a signed and notarized `Marklip Launcher.app`, so Gatekeeper lets it run without a manual override.
 
 ### Option 2: Download from GitHub Releases
 
@@ -44,13 +38,7 @@ This is required because the app uses ad-hoc code signing (no Apple Developer ID
 
    Visit the [Releases page](https://github.com/dayflower/marklip-launcher/releases) and download the latest `Marklip-Launcher-x.x.x.zip`.
 
-2. **Verify the download (optional)**
-
-   ```bash
-   shasum -a 256 -c Marklip-Launcher-x.x.x.zip.sha256
-   ```
-
-3. **Extract the archive**
+2. **Extract the archive**
 
    Double-click the zip file or use:
 
@@ -58,23 +46,13 @@ This is required because the app uses ad-hoc code signing (no Apple Developer ID
    unzip Marklip-Launcher-x.x.x.zip
    ```
 
-4. **Remove quarantine attributes**
-
-   **IMPORTANT**: This step is required because the app uses ad-hoc code signing:
-
-   ```bash
-   xattr -cr "Marklip Launcher.app"
-   ```
-
-   **Why is this needed?** macOS Gatekeeper applies quarantine attributes to downloaded files for security. Since this app is ad-hoc signed (no Apple Developer ID), you need to manually remove these attributes. Only do this for apps from trusted sources.
-
-5. **Move to Applications folder**
+3. **Move to Applications folder**
 
    ```bash
    mv "Marklip Launcher.app" ~/Applications/
    ```
 
-6. **Run the application**
+4. **Run the application**
 
    ```bash
    open ~/Applications/Marklip\ Launcher.app

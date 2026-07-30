@@ -10,11 +10,17 @@ INSTALL_DIR = $(HOME)/Applications
 SWIFT_FORMAT = xcrun swift-format
 SWIFT_SOURCES = Sources Package.swift
 
-.PHONY: build clean install uninstall run debug check fix
+.PHONY: build notarize clean install uninstall run debug check fix
 
+# Signs ad-hoc by default; set CODESIGN_IDENTITY (Developer ID, as CI does) or
+# SIGN_ID (self-signed) to sign with a real identity instead.
 build:
 	./Scripts/bundle-app.sh
-	codesign --force --deep --sign - "$(BUNDLE_PATH)"
+
+# Notarize and staple the built bundle (needs NOTARY_* env; see the script).
+# Sign with a Developer ID first: CODESIGN_IDENTITY=<id> make build
+notarize: build
+	./Scripts/notarize-app.sh
 
 clean:
 	swift package clean

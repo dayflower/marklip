@@ -23,7 +23,8 @@ All workflows go through the [Makefile](../Makefile):
 
 | Command | Description |
 | --- | --- |
-| `make build` | Build the release `.app` via `Scripts/bundle-app.sh`, then ad-hoc codesign it. Output: `.build/release/Marklip Launcher.app` |
+| `make build` | Build and sign the release `.app` via `Scripts/bundle-app.sh`. Output: `.build/release/Marklip Launcher.app` |
+| `make notarize` | Build, then notarize and staple the `.app` (needs a Developer ID signature and `NOTARY_*` env — see [Code Signing & Distribution](#code-signing--distribution)) |
 | `make install` | Build and copy the `.app` to `~/Applications/` |
 | `make run` | Build and `open` the app |
 | `make debug` | `swift build` (debug) and run the raw executable |
@@ -86,6 +87,7 @@ fail with an error notification.
 1. `swift build -c release` and copies the executable into the bundle.
 2. Copies `Resources/Info.plist` into `Contents/`.
 3. Compiles the app icon and merges the icon keys into the bundle plist.
+4. Codesigns the bundle — last, because codesign seals the bundle contents.
 
 Resulting structure:
 
@@ -123,19 +125,59 @@ Release process:
    `bump-version-vX.Y.Z` branch, bumps the plist, and opens a PR via `gh`.
 2. Merge the PR into `main`. That triggers
    [.github/workflows/release.yml](../.github/workflows/release.yml), which reads the
-   version, and if no matching tag exists: tags `vX.Y.Z`, runs `make build`, zips the
-   `.app`, publishes a GitHub Release (auto-generated notes), and updates the Homebrew
-   tap (`dayflower/homebrew-tap`).
+   version, and if no matching tag exists: imports the Developer ID certificate, runs
+   `make build`, notarizes and staples the `.app`, archives it with `ditto`, publishes
+   a GitHub Release (auto-generated notes), and updates the Homebrew tap
+   (`dayflower/homebrew-tap`).
+
+The tag is **not** pushed up front — `gh release create --target "$GITHUB_SHA"` creates
+it at the very end. A failure part-way through (notarization is the slow, flaky step)
+therefore leaves no tag behind, and the run can simply be retried.
+
+Ordering constraint: `stapler` writes the ticket **into** the bundle, so the
+distributable zip has to be created after notarization, not before.
 
 The release job runs on the **`macos-26`** runner because of the actool >= 26
 requirement above. On ordinary pushes (version unchanged), the workflow exits early.
 
 ## Code Signing & Distribution
 
-The app uses **ad-hoc signing** (`codesign --sign -`) — no Apple Developer ID. This
-is fine for local use, but downloaded copies are quarantined by Gatekeeper, so users
-must run `xattr -cr "Marklip Launcher.app"` after downloading (documented in the
-README and Homebrew cask). Local notifications need no entitlements.
+Releases are signed with a **Developer ID Application** certificate, built with the
+**hardened runtime** (`--options runtime --timestamp`), then **notarized and stapled**,
+so downloaded copies pass Gatekeeper with no `xattr` workaround.
+
+[Scripts/bundle-app.sh](../Scripts/bundle-app.sh) picks the signing mode from the
+environment:
+
+| Environment | Signature |
+| --- | --- |
+| `CODESIGN_IDENTITY` set (CI) | Developer ID + hardened runtime + secure timestamp |
+| `SIGN_ID` set | that identity (e.g. a self-signed cert), no hardened runtime |
+| neither (default) | ad-hoc (`-`) |
+
+**No entitlements file is needed.** The hardened runtime gates protected resources on
+entitlements even outside the sandbox, but this app only touches the pasteboard, posts
+local notifications, and spawns `marklip` via `Process` — none of which are gated.
+
+[Scripts/notarize-app.sh](../Scripts/notarize-app.sh) submits the signed bundle to the
+notary service with an App Store Connect API key, staples the ticket, and verifies with
+`stapler validate` + `spctl --assess`. It needs `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID`, and
+`NOTARY_KEY_PATH` (path to an `AuthKey_*.p8`).
+
+Repository secrets used by the release workflow:
+
+| Secret | Purpose |
+| --- | --- |
+| `MACOS_CERTIFICATE_P12` | base64 of the Developer ID Application `.p12` |
+| `MACOS_CERTIFICATE_PASSWORD` | password of that `.p12` |
+| `APPLE_API_KEY_ID` | App Store Connect API key id → `NOTARY_KEY_ID` |
+| `APPLE_API_ISSUER_ID` | App Store Connect issuer id → `NOTARY_ISSUER_ID` |
+| `APPLE_API_KEY_P8` | base64 of the `AuthKey_*.p8` private key |
+| `HOMEBREW_GITHUB_API_TOKEN` | pushes the cask update to `dayflower/homebrew-tap` |
+
+The certificate is imported into a throwaway keychain by
+`Apple-Actions/import-codesign-certs`, and the identity is passed to the build by its
+**SHA-1 hash** (`security find-identity`), so no certificate common name is hardcoded.
 
 ## CI
 

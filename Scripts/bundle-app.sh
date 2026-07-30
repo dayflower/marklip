@@ -1,7 +1,12 @@
 #!/bin/bash
 
 # bundle-app.sh
-# Creates an App Bundle from the Swift Package Manager executable
+# Creates an App Bundle from the Swift Package Manager executable, then signs it.
+#
+# Signing: defaults to ad-hoc (`-`). Release builds set CODESIGN_IDENTITY to a
+# Developer ID Application identity, which also turns on the hardened runtime and
+# a secure timestamp (both required by notarization). Pass SIGN_ID to sign local
+# builds with a self-signed certificate instead of ad-hoc.
 
 set -e
 
@@ -14,6 +19,7 @@ CONTENTS_DIR="$BUNDLE_PATH/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 INFO_PLIST_SOURCE="Resources/Info.plist"
+SIGN_ID="${SIGN_ID:--}"
 
 echo "Building $PRODUCT_NAME..."
 swift build -c release
@@ -72,5 +78,21 @@ cp "$ICON_TMP/out/Assets.car" "$RESOURCES_DIR/Assets.car"
 # Ensure the icon-name key is present even if actool's partial plist omitted it.
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$CONTENTS_DIR/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" "$CONTENTS_DIR/Info.plist"
+
+# Sign last, once Assets.car and the merged Info.plist are in place — codesign
+# seals the bundle contents, so anything written afterwards invalidates it.
+#
+# No entitlements are passed: the app only touches the pasteboard, posts local
+# notifications, and spawns marklip via Process, none of which the hardened
+# runtime gates. There is nothing to declare.
+echo "Signing app bundle..."
+if [ -n "${CODESIGN_IDENTITY:-}" ]; then
+  codesign --force --options runtime --timestamp \
+    --sign "$CODESIGN_IDENTITY" "$BUNDLE_PATH"
+  echo "Signed with $CODESIGN_IDENTITY (hardened runtime)"
+else
+  codesign --force --sign "$SIGN_ID" "$BUNDLE_PATH"
+  echo "Signed with $SIGN_ID"
+fi
 
 echo "App Bundle created successfully at: $BUNDLE_PATH"
