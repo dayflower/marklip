@@ -6,7 +6,8 @@
 # have never seen the app and without network access.
 #
 # The app must already be signed with a Developer ID identity and the hardened
-# runtime — run Scripts/bundle-app.sh with CODESIGN_IDENTITY set first.
+# runtime — run launcher/Scripts/bundle-app.sh with CODESIGN_IDENTITY set first.
+# Run from the repository root (the Makefile does).
 #
 # Credentials come from an App Store Connect API key:
 #   NOTARY_KEY_ID     Key ID of the key
@@ -15,14 +16,14 @@
 
 set -euo pipefail
 
-BUNDLE_PATH=".build/release/Marklip Launcher.app"
+BUNDLE_PATH="launcher/.build/release/Marklip Launcher.app"
 
 : "${NOTARY_KEY_ID:?NOTARY_KEY_ID is required}"
 : "${NOTARY_ISSUER_ID:?NOTARY_ISSUER_ID is required}"
 : "${NOTARY_KEY_PATH:?NOTARY_KEY_PATH is required}"
 
 if [ ! -d "$BUNDLE_PATH" ]; then
-  echo "Error: $BUNDLE_PATH not found; run Scripts/bundle-app.sh first" >&2
+  echo "Error: $BUNDLE_PATH not found; run 'make build' first" >&2
   exit 1
 fi
 

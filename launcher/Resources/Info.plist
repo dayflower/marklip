@@ -10,10 +10,12 @@
 	<string>Marklip Launcher</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<!-- Placeholders: Scripts/bundle-app.sh stamps the workspace version from
+	     the repository root Cargo.toml into the copy inside the bundle. -->
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.0</string>
+	<string>0.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>0.3.0</string>
+	<string>0.0.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHighResolutionCapable</key>

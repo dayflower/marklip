@@ -1,7 +1,14 @@
 #!/bin/bash
 
 # bundle-app.sh
-# Creates an App Bundle from the Swift Package Manager executable, then signs it.
+# Creates the "Marklip Launcher" App Bundle from the Swift Package Manager
+# executable, embeds the marklip CLI built from cli/, then signs it.
+#
+# Run from the repository root (the Makefile does).
+#
+# The CLI is shipped inside the bundle so that the app never depends on marklip
+# being on PATH, and so that a single Homebrew cask can install both: the cask's
+# `binary` stanza links Contents/MacOS/marklip into the Homebrew prefix.
 #
 # Signing: defaults to ad-hoc (`-`). Release builds set CODESIGN_IDENTITY to a
 # Developer ID Application identity, which also turns on the hardened runtime and
@@ -11,18 +18,32 @@
 set -e
 
 PRODUCT_NAME="marklip-launcher"
-BUILD_DIR=".build"
+CLI_NAME="marklip"
+PACKAGE_DIR="launcher"
+BUILD_DIR="$PACKAGE_DIR/.build"
 RELEASE_DIR="$BUILD_DIR/release"
 BUNDLE_NAME="Marklip Launcher.app"
 BUNDLE_PATH="$RELEASE_DIR/$BUNDLE_NAME"
 CONTENTS_DIR="$BUNDLE_PATH/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
-INFO_PLIST_SOURCE="Resources/Info.plist"
+INFO_PLIST_SOURCE="$PACKAGE_DIR/Resources/Info.plist"
 SIGN_ID="${SIGN_ID:--}"
+CARGO_TARGET="${CARGO_TARGET:-aarch64-apple-darwin}"
+
+VERSION="$(cargo metadata --no-deps --format-version 1 \
+  | jq -r '.packages[] | select(.name == "marklip") | .version')"
+if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
+  echo "Error: could not read the workspace version from Cargo.toml" >&2
+  exit 1
+fi
+echo "Building version $VERSION"
 
 echo "Building $PRODUCT_NAME..."
-swift build -c release
+swift build -c release --package-path "$PACKAGE_DIR"
+
+echo "Building $CLI_NAME ($CARGO_TARGET)..."
+cargo build --release --target "$CARGO_TARGET"
 
 echo "Creating App Bundle structure..."
 mkdir -p "$MACOS_DIR"
@@ -32,16 +53,25 @@ echo "Copying executable..."
 cp "$RELEASE_DIR/$PRODUCT_NAME" "$MACOS_DIR/$PRODUCT_NAME"
 chmod +x "$MACOS_DIR/$PRODUCT_NAME"
 
+echo "Embedding $CLI_NAME..."
+cp "target/$CARGO_TARGET/release/$CLI_NAME" "$MACOS_DIR/$CLI_NAME"
+chmod +x "$MACOS_DIR/$CLI_NAME"
+
 echo "Copying Info.plist..."
 cp "$INFO_PLIST_SOURCE" "$CONTENTS_DIR/Info.plist"
 
+# The checked-in Info.plist holds a 0.0.0 placeholder; the workspace version in
+# Cargo.toml is the single source of truth for the CLI and the app alike.
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$CONTENTS_DIR/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$CONTENTS_DIR/Info.plist"
+
 echo "Compiling app icon (actool)..."
-# The app icon is an Icon Composer document (icons/AppIcon.icon). Compile it into
-# an Assets.car with actool and merge the icon keys actool emits into the bundle
-# Info.plist. Requires a full Xcode (actool >= 26, Icon Composer support) —
-# Command Line Tools alone will fail.
+# The app icon is an Icon Composer document (launcher/icons/AppIcon.icon).
+# Compile it into an Assets.car with actool and merge the icon keys actool emits
+# into the bundle Info.plist. Requires a full Xcode (actool >= 26, Icon Composer
+# support) — Command Line Tools alone will fail.
 ACTOOL="$(xcrun --find actool)"
-ICON_SRC="icons/AppIcon.icon"
+ICON_SRC="$PACKAGE_DIR/icons/AppIcon.icon"
 ICON_TMP="$(mktemp -d)"
 trap 'rm -rf "$ICON_TMP"' EXIT
 cp -R "$ICON_SRC" "$ICON_TMP/AppIcon.icon"
@@ -82,15 +112,23 @@ cp "$ICON_TMP/out/Assets.car" "$RESOURCES_DIR/Assets.car"
 # Sign last, once Assets.car and the merged Info.plist are in place — codesign
 # seals the bundle contents, so anything written afterwards invalidates it.
 #
+# The embedded CLI is signed first and separately: it is a second Mach-O in
+# Contents/MacOS, which signing the bundle does not cover, and notarization
+# rejects any unsigned executable inside the bundle. `--deep` would handle this
+# in one step but Apple deprecates it, so sign inside-out by hand.
+#
 # No entitlements are passed: the app only touches the pasteboard, posts local
 # notifications, and spawns marklip via Process, none of which the hardened
 # runtime gates. There is nothing to declare.
-echo "Signing app bundle..."
+echo "Signing $CLI_NAME and the app bundle..."
 if [ -n "${CODESIGN_IDENTITY:-}" ]; then
+  codesign --force --options runtime --timestamp \
+    --sign "$CODESIGN_IDENTITY" "$MACOS_DIR/$CLI_NAME"
   codesign --force --options runtime --timestamp \
     --sign "$CODESIGN_IDENTITY" "$BUNDLE_PATH"
   echo "Signed with $CODESIGN_IDENTITY (hardened runtime)"
 else
+  codesign --force --sign "$SIGN_ID" "$MACOS_DIR/$CLI_NAME"
   codesign --force --sign "$SIGN_ID" "$BUNDLE_PATH"
   echo "Signed with $SIGN_ID"
 fi

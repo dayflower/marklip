@@ -1,8 +1,35 @@
+# Rust
 /target
 
+# Swift Package Manager
+.build/
+Packages/
+Package.resolved
+*.xcodeproj
+xcuserdata/
+DerivedData/
 
-# Added by cargo
-#
-# already existing elements were commented out
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
 
-#/target
+# Xcode
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift
+*.swp
+*~.nib
+*.swiftpm
+
+# Build artifacts
+/build/

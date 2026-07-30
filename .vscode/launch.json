@@ -1,0 +1,24 @@
+{
+  "configurations": [
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:marklip}/launcher",
+      "name": "Debug marklip-launcher (launcher)",
+      "target": "marklip-launcher",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug marklip-launcher (launcher)"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:marklip}/launcher",
+      "name": "Release marklip-launcher (launcher)",
+      "target": "marklip-launcher",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release marklip-launcher (launcher)"
+    }
+  ]
+}
