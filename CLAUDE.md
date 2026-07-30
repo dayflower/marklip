@@ -11,13 +11,13 @@ Marklip Launcher is a macOS status bar application written in Swift that provide
 - Uses Swift Package Manager (no Xcode required)
 - macOS 13.0+ required
 - Uses modern `UserNotifications` framework
-- Ad-hoc code signing (no Developer ID required)
+- Ad-hoc code signing locally; Developer ID + notarization for releases
 - Depends on external `marklip` command (installed via Homebrew)
 
 ## Build Commands
 
 ```bash
-# Build release App Bundle (with ad-hoc signing)
+# Build release App Bundle (ad-hoc signed by default)
 make build
 # Creates: .build/release/Marklip Launcher.app
 
@@ -77,7 +77,7 @@ Marklip Launcher.app/
     └── Info.plist                 (bundle metadata)
 ```
 
-The build process uses `Scripts/bundle-app.sh` to package the Swift-built executable into this structure, followed by ad-hoc code signing.
+The build process uses `Scripts/bundle-app.sh` to package the Swift-built executable into this structure and codesign it. Signing is ad-hoc unless `CODESIGN_IDENTITY` (Developer ID, as CI sets) or `SIGN_ID` is set. See [docs/DEVELOP.md](docs/DEVELOP.md) for the release signing and notarization pipeline.
 
 ## External Dependencies
 
@@ -120,7 +120,7 @@ When registering as a startup item, the application:
 - **No Xcode**: Project uses Swift Package Manager exclusively
 - **App Bundle format**: Standard macOS `.app` bundle structure
 - **Modern APIs**: Uses `UserNotifications` framework (requires macOS 13.0+)
-- **Ad-hoc signing**: No Developer ID required for personal use
+- **Signing**: ad-hoc for local builds (no Developer ID required); releases are signed with a Developer ID, hardened runtime, and notarized
 - **Process-based IPC**: All marklip interaction via Process spawning (no library integration)
 
 ## Notification Permissions
