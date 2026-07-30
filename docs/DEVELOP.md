@@ -170,6 +170,12 @@ Release process:
 Run the workflow manually with the **`dry-run`** input to exercise everything up to
 notarization without tagging or publishing — useful after touching the pipeline.
 
+The invariant this relies on is that the version on `main` is always the last one
+released *from this repository*, so an untagged version means "not released yet".
+`v0.3.0` is the one tag here with no GitHub Release behind it: it was released as
+Marklip Launcher from the separate repository that later became `launcher/`, and is
+recorded so the workflow does not mistake it for a pending release.
+
 The tag is **not** pushed up front — `gh release create --target "$GITHUB_SHA"` creates
 it at the very end. A failure part-way through (notarization is the slow, flaky step)
 therefore leaves no tag behind, and the run can simply be retried.
